@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+  <head>
+    <meta charset="UTF-8" />
+    <title>تغییر صدای ویدئو به عروسکی</title>
+    <style>
+      body {
+        font-family: Tahoma, sans-serif;
+        text-align: center;
+        padding: 50px;
+        background: #f4f4f9;
+      }
+      #video-container {
+        margin-top: 20px;
+      }
+      .btn {
+        padding: 10px 20px;
+        background: #007bff;
+        color: white;
+        border: none;
+        cursor: pointer;
+        border-radius: 5px;
+      }
+      .btn:disabled {
+        background: #ccc;
+      }
+      #status {
+        margin: 20px;
+        color: #555;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>تبدیل صدا به عروسکی (نازک)</h1>
+    <p>ویدئو خود را انتخاب کنید تا صدای آن نازک شود.</p>
+
+    <input type="file" id="uploader" accept="video/*" />
+    <br /><br />
+    <button id="process-btn" class="btn" disabled>شروع پردازش</button>
+
+    <div id="status">در حال بارگذاری کتابخانه‌ها...</div>
+
+    <div id="video-container">
+      <video id="output-video" controls width="500"></video>
+      <br />
+      <a id="download-link" style="display: none">دانلود ویدئو نهایی</a>
+    </div>
+
+    <!-- بارگذاری کتابخانه‌های FFmpeg.wasm از CDN -->
+    <script src="https://unpkg.com/@ffmpeg/ffmpeg@0.12.7/dist/umd/ffmpeg.min.js"></script>
+    <script src="https://unpkg.com/@ffmpeg/util@0.12.1/dist/umd/index.js"></script>
+
+    <script>
+      const { FFmpeg } = FFmpegWasm;
+      const { fetchFile, toBlobURL } = FFmpegUtil;
+
+      const ffmpeg = new FFmpeg();
+      const uploader = document.getElementById("uploader");
+      const processBtn = document.getElementById("process-btn");
+      const status = document.getElementById("status");
+      const video = document.getElementById("output-video");
+      const downloadLink = document.getElementById("download-link");
+
+      // ۱. بارگذاری FFmpeg
+      async function loadFFmpeg() {
+        const baseURL = "https://unpkg.com/@ffmpeg/core@0.12.6/dist/umd";
+        await ffmpeg.load({
+          coreURL: await toBlobURL(
+            `${baseURL}/ffmpeg-core.js`,
+            "text/javascript",
+          ),
+          wasmURL: await toBlobURL(
+            `${baseURL}/ffmpeg-core.wasm`,
+            "application/wasm",
+          ),
+        });
+        status.innerText = "آماده برای پردازش!";
+        processBtn.disabled = false;
+      }
+
+      loadFFmpeg();
+
+      // ۲. پردازش ویدئو
+      processBtn.addEventListener("click", async () => {
+        if (uploader.files.length === 0) return;
+
+        const file = uploader.files[0];
+        status.innerText = "در حال پردازش... (ممکن است کمی طول بکشد)";
+        processBtn.disabled = true;
+
+        // خواندن فایل و نوشتن در سیستم فایل مجازی FFmpeg
+        await ffmpeg.writeFile("input_file", await fetchFile(file));
+
+        /* 
+               فیلتر صوتی:
+               asetrate=44100*1.6 : صدا را با ضریب 1.6 نازک می‌کند (فرکانس بالا می‌رود)
+               atempo=1/1.6 : سرعت را به حالت اول برمی‌گرداند تا ویدئو و صدا هماهنگ بمانند
+            */
+        const pitchFactor = 1.6;
+        const sampleRate = 44100;
+        const newRate = Math.round(sampleRate * pitchFactor);
+        const tempo = 1 / pitchFactor;
+
+        // اجرای دستور FFmpeg
+        // ما ویدئو را کپی می‌کنیم (-c:v copy) و فقط صدا را دوباره انکود می‌کنیم
+        await ffmpeg.exec([
+          "-i",
+          "input_file",
+          "-af",
+          `asetrate=${newRate},atempo=${tempo}`,
+          "-c:v",
+          "copy",
+          "output.mp4",
+        ]);
+
+        status.innerText = "پردازش تمام شد!";
+
+        // ۳. دریافت خروجی و نمایش
+        const data = await ffmpeg.readFile("output.mp4");
+        const url = URL.createObjectURL(
+          new Blob([data.buffer], { type: "video/mp4" }),
+        );
+
+        video.src = url;
+        downloadLink.href = url;
+        downloadLink.download = "funny_voice_video.mp4";
+        downloadLink.style.display = "block";
+        downloadLink.innerText = "دانلود ویدئو خروجی";
+        processBtn.disabled = false;
+      });
+    </script>
+  </body>
+</html>

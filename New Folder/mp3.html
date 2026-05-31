@@ -1,0 +1,300 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>نازک کردن صدا از فایل MP3/MP4</title>
+    <style>
+      body {
+        font-family: Tahoma, sans-serif;
+        max-width: 900px;
+        margin: 40px auto;
+        padding: 20px;
+        background: #f7f7fb;
+        color: #222;
+      }
+      .card {
+        background: #fff;
+        border-radius: 16px;
+        padding: 20px;
+        box-shadow: 0 8px 30px rgba(0, 0, 0, 0.08);
+      }
+      h1 {
+        margin-top: 0;
+      }
+      .row {
+        margin: 16px 0;
+      }
+      label {
+        display: block;
+        margin-bottom: 8px;
+        font-weight: bold;
+      }
+      input[type="file"],
+      input[type="range"] {
+        width: 100%;
+      }
+      button {
+        background: #2563eb;
+        color: white;
+        border: none;
+        padding: 12px 18px;
+        border-radius: 10px;
+        cursor: pointer;
+        font-size: 15px;
+      }
+      button:disabled {
+        background: #9ca3af;
+        cursor: not-allowed;
+      }
+      .status {
+        margin-top: 12px;
+        padding: 12px;
+        background: #eef2ff;
+        border-radius: 10px;
+        min-height: 24px;
+        white-space: pre-wrap;
+      }
+      audio,
+      video {
+        width: 100%;
+        margin-top: 16px;
+        border-radius: 12px;
+        background: #000;
+      }
+      a.download {
+        display: inline-block;
+        margin-top: 14px;
+        text-decoration: none;
+        background: #16a34a;
+        color: #fff;
+        padding: 10px 14px;
+        border-radius: 10px;
+      }
+      small {
+        color: #666;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="card">
+      <h1>تبدیل صدا به نازک / عروسکی</h1>
+      <p>
+        فایل <b>mp3</b> یا <b>mp4</b> انتخاب کن. اگر فایل ویدیویی باشد، صدایش
+        نازک می‌شود و ویدیو جدید برمی‌گردد. اگر فایل صوتی باشد، خروجی صوتی
+        می‌گیری.
+      </p>
+
+      <div class="row">
+        <label for="fileInput">فایل ورودی</label>
+        <input id="fileInput" type="file" accept="audio/*,video/*" />
+      </div>
+
+      <div class="row">
+        <label for="pitchRange">
+          میزان نازکی صدا: <span id="pitchValue">1.6</span>
+        </label>
+        <input
+          id="pitchRange"
+          type="range"
+          min="1.1"
+          max="2.2"
+          step="0.1"
+          value="1.6"
+        />
+        <small> 1.2 = کم، 1.6 = خوب، 2.0 = خیلی نازک </small>
+      </div>
+
+      <div class="row">
+        <button id="processBtn" disabled>شروع پردازش</button>
+      </div>
+
+      <div id="status" class="status">در حال بارگذاری FFmpeg...</div>
+
+      <div id="preview"></div>
+      <div id="downloadWrap"></div>
+    </div>
+
+    <script type="module">
+      import { FFmpeg } from "https://cdn.jsdelivr.net/npm/@ffmpeg/ffmpeg@0.12.10/dist/esm/index.js";
+      import {
+        fetchFile,
+        toBlobURL,
+      } from "https://cdn.jsdelivr.net/npm/@ffmpeg/util@0.12.1/dist/esm/index.js";
+
+      const fileInput = document.getElementById("fileInput");
+      const processBtn = document.getElementById("processBtn");
+      const statusEl = document.getElementById("status");
+      const preview = document.getElementById("preview");
+      const downloadWrap = document.getElementById("downloadWrap");
+      const pitchRange = document.getElementById("pitchRange");
+      const pitchValue = document.getElementById("pitchValue");
+
+      pitchRange.addEventListener("input", () => {
+        pitchValue.textContent = pitchRange.value;
+      });
+
+      const ffmpeg = new FFmpeg();
+
+      function setStatus(text) {
+        statusEl.textContent = text;
+      }
+
+      function isVideo(file) {
+        return file.type.startsWith("video/");
+      }
+
+      function isAudio(file) {
+        return file.type.startsWith("audio/");
+      }
+
+      function clearOutput() {
+        preview.innerHTML = "";
+        downloadWrap.innerHTML = "";
+      }
+
+      async function loadFFmpeg() {
+        setStatus("در حال دانلود هسته FFmpeg...");
+        const baseURL =
+          "https://cdn.jsdelivr.net/npm/@ffmpeg/core@0.12.6/dist/esm";
+
+        ffmpeg.on("log", ({ message }) => {
+          // برای دیباگ:
+          // console.log(message);
+        });
+
+        ffmpeg.on("progress", ({ progress }) => {
+          if (!isNaN(progress)) {
+            setStatus(`در حال پردازش... ${Math.round(progress * 100)}%`);
+          }
+        });
+
+        await ffmpeg.load({
+          coreURL: await toBlobURL(
+            `${baseURL}/ffmpeg-core.js`,
+            "text/javascript",
+          ),
+          wasmURL: await toBlobURL(
+            `${baseURL}/ffmpeg-core.wasm`,
+            "application/wasm",
+          ),
+        });
+
+        setStatus("آماده است. فایل انتخاب کن.");
+        processBtn.disabled = false;
+      }
+
+      fileInput.addEventListener("change", () => {
+        clearOutput();
+        if (fileInput.files.length) {
+          setStatus(`فایل انتخاب شد: ${fileInput.files[0].name}`);
+        }
+      });
+
+      processBtn.addEventListener("click", async () => {
+        const file = fileInput.files[0];
+        if (!file) {
+          setStatus("اول یک فایل انتخاب کن.");
+          return;
+        }
+
+        if (!isAudio(file) && !isVideo(file)) {
+          setStatus("فقط فایل صوتی یا ویدیویی پشتیبانی می‌شود.");
+          return;
+        }
+
+        processBtn.disabled = true;
+        clearOutput();
+
+        try {
+          const pitchFactor = parseFloat(pitchRange.value);
+
+          // نازک شدن صدا
+          // asetrate نرخ را بالا می‌برد => صدا زیرتر/نازک‌تر می‌شود
+          // atempo زمان را برمی‌گرداند تا سرعت طبیعی بماند
+          const sampleRate = 44100;
+          const newRate = Math.round(sampleRate * pitchFactor);
+          const tempo = 1 / pitchFactor;
+
+          const inputName = `input_${file.name.replace(/\s+/g, "_")}`;
+          const audioFilter = `asetrate=${newRate},atempo=${tempo}`;
+
+          setStatus("در حال خواندن فایل...");
+          await ffmpeg.writeFile(inputName, await fetchFile(file));
+
+          if (isVideo(file)) {
+            const outputName = "output_video.mp4";
+
+            setStatus("در حال استخراج و تغییر صدا از ویدیو...");
+            await ffmpeg.exec([
+              "-i",
+              inputName,
+              "-af",
+              audioFilter,
+              "-c:v",
+              "copy",
+              "-c:a",
+              "aac",
+              "-b:a",
+              "192k",
+              outputName,
+            ]);
+
+            const data = await ffmpeg.readFile(outputName);
+            const blob = new Blob([data.buffer], { type: "video/mp4" });
+            const url = URL.createObjectURL(blob);
+
+            preview.innerHTML = `
+            <video controls src="${url}"></video>
+          `;
+
+            downloadWrap.innerHTML = `
+            <a class="download" href="${url}" download="thin_voice_video.mp4">دانلود ویدیوی خروجی</a>
+          `;
+
+            setStatus("ویدیوی خروجی آماده شد.");
+          } else {
+            const outputName = "output_audio.mp3";
+
+            setStatus("در حال نازک کردن فایل صوتی...");
+            await ffmpeg.exec([
+              "-i",
+              inputName,
+              "-af",
+              audioFilter,
+              "-vn",
+              "-c:a",
+              "libmp3lame",
+              "-b:a",
+              "192k",
+              outputName,
+            ]);
+
+            const data = await ffmpeg.readFile(outputName);
+            const blob = new Blob([data.buffer], { type: "audio/mpeg" });
+            const url = URL.createObjectURL(blob);
+
+            preview.innerHTML = `
+            <audio controls src="${url}"></audio>
+          `;
+
+            downloadWrap.innerHTML = `
+            <a class="download" href="${url}" download="thin_voice_audio.mp3">دانلود فایل صوتی خروجی</a>
+          `;
+
+            setStatus("فایل صوتی خروجی آماده شد.");
+          }
+        } catch (err) {
+          console.error(err);
+          setStatus(
+            "خطا در پردازش فایل. احتمالاً فرمت فایل یا محدودیت مرورگر مشکل دارد.",
+          );
+        } finally {
+          processBtn.disabled = false;
+        }
+      });
+
+      loadFFmpeg();
+    </script>
+  </body>
+</html>

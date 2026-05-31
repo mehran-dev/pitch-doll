@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>نازک کردن صدا</title>
+    <style>
+      body {
+        font-family: Tahoma, sans-serif;
+        max-width: 900px;
+        margin: 40px auto;
+        padding: 20px;
+        background: #f7f7fb;
+        color: #222;
+      }
+      .card {
+        background: #fff;
+        border-radius: 16px;
+        padding: 20px;
+        box-shadow: 0 8px 30px rgba(0, 0, 0, 0.08);
+      }
+      .row {
+        margin: 16px 0;
+      }
+      label {
+        display: block;
+        margin-bottom: 8px;
+        font-weight: bold;
+      }
+      input[type="file"],
+      input[type="range"] {
+        width: 100%;
+      }
+      button {
+        background: #2563eb;
+        color: #fff;
+        border: none;
+        padding: 12px 18px;
+        border-radius: 10px;
+        cursor: pointer;
+      }
+      button:disabled {
+        background: #9ca3af;
+        cursor: not-allowed;
+      }
+      .status {
+        margin-top: 12px;
+        padding: 12px;
+        background: #eef2ff;
+        border-radius: 10px;
+        min-height: 24px;
+        white-space: pre-wrap;
+      }
+      audio,
+      video {
+        width: 100%;
+        margin-top: 16px;
+        border-radius: 12px;
+        background: #000;
+      }
+      a.download {
+        display: inline-block;
+        margin-top: 14px;
+        text-decoration: none;
+        background: #16a34a;
+        color: #fff;
+        padding: 10px 14px;
+        border-radius: 10px;
+      }
+      small {
+        color: #666;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="card">
+      <h1>تبدیل صدا به نازک / عروسکی</h1>
+      <p>فایل <b>mp3</b> یا <b>mp4</b> انتخاب کن.</p>
+
+      <div class="row">
+        <label for="fileInput">فایل ورودی</label>
+        <input id="fileInput" type="file" accept="audio/*,video/*" />
+      </div>
+
+      <div class="row">
+        <label for="pitchRange">
+          میزان نازکی صدا: <span id="pitchValue">1.6</span>
+        </label>
+        <input
+          id="pitchRange"
+          type="range"
+          min="1.1"
+          max="2.2"
+          step="0.1"
+          value="1.6"
+        />
+        <small>1.2 = کم، 1.6 = خوب، 2.0 = خیلی نازک</small>
+      </div>
+
+      <div class="row">
+        <button id="processBtn" disabled>شروع پردازش</button>
+      </div>
+
+      <div id="status" class="status">در حال بارگذاری FFmpeg...</div>
+      <div id="preview"></div>
+      <div id="downloadWrap"></div>
+    </div>
+
+    <script type="module" src="/main.js"></script>
+  </body>
+</html>
